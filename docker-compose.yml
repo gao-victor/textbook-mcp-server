@@ -1,0 +1,19 @@
+version: "3.8"
+
+services:
+  app:
+    build:
+      context: .
+      platform: linux/amd64
+    platform: linux/amd64
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:////app/.textbooks.db
+      - BASE_URL=http://localhost:8080
+      - LOCAL_STORAGE_PATH=/app/uploads
+      - MCP_API_KEY=${MCP_API_KEY}
+    volumes:
+      - ./uploads:/app/uploads
+      - ./data:/app/data   # persists the SQLite file across container restarts
+    restart: unless-stopped

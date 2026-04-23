@@ -1,0 +1,9 @@
+.gcloudignore
+.git
+.venv
+__pycache__
+*.pyc
+*.pyo
+uploads/
+data/
+backfill_pinecone.py

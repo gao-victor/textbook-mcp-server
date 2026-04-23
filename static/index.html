@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Textbook Upload — MCP Server</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; color: #2b6cb0; }
+    header p  { color: #718096; margin-top: .4rem; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+      padding: 1.75rem 2rem;
+      margin-bottom: 1.5rem;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #2d3748;
+      border-bottom: 2px solid #ebf4ff;
+      padding-bottom: .6rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 560px) { .form-row { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
+    .field label { font-size: .85rem; font-weight: 600; color: #4a5568; }
+    .field input, .field textarea, .field select {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 7px;
+      padding: .55rem .75rem;
+      font-size: .95rem;
+      color: #1a202c;
+      transition: border-color .15s;
+      width: 100%;
+    }
+    .field input:focus, .field textarea:focus {
+      outline: none;
+      border-color: #4299e1;
+      box-shadow: 0 0 0 3px rgba(66,153,225,.15);
+    }
+    .field textarea { resize: vertical; min-height: 80px; }
+    .field .hint { font-size: .78rem; color: #a0aec0; }
+
+    /* ── File drop zone ─────────────────────────────────────────────── */
+    .dropzone {
+      border: 2.5px dashed #bee3f8;
+      border-radius: 10px;
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.drag-over { background: #ebf8ff; border-color: #4299e1; }
+    .dropzone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .dropzone .dz-icon { font-size: 2.5rem; }
+    .dropzone .dz-label { font-size: .95rem; color: #4a5568; margin-top: .5rem; }
+    .dropzone .dz-filename { font-weight: 600; color: #2b6cb0; margin-top: .4rem; font-size: .9rem; }
+
+    /* ── Chapters ───────────────────────────────────────────────────── */
+    .chapter-card {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 1.2rem 1.4rem;
+      margin-bottom: 1rem;
+      background: #f7fafc;
+      position: relative;
+    }
+    .chapter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .8rem;
+    }
+    .chapter-header h3 { font-size: 1rem; font-weight: 600; color: #2d3748; }
+
+    .subchapter-list { margin-top: .8rem; padding-left: .5rem; }
+    .subchapter-item {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: .6rem;
+      align-items: end;
+      margin-bottom: .6rem;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: .7rem .9rem;
+    }
+    @media (max-width: 640px) {
+      .subchapter-item { grid-template-columns: 1fr 1fr; }
+    }
+    .subchapter-item .field { margin-bottom: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .5rem 1rem; border-radius: 7px; font-size: .875rem;
+      font-weight: 600; cursor: pointer; border: none; transition: background .15s, opacity .15s;
+    }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary  { background: #4299e1; color: #fff; }
+    .btn-primary:hover:not(:disabled)  { background: #3182ce; }
+    .btn-success  { background: #48bb78; color: #fff; width: 100%; justify-content: center; padding: .75rem; font-size: 1rem; }
+    .btn-success:hover:not(:disabled)  { background: #38a169; }
+    .btn-outline  { background: transparent; border: 1.5px solid #4299e1; color: #4299e1; }
+    .btn-outline:hover { background: #ebf8ff; }
+    .btn-danger   { background: transparent; border: 1.5px solid #fc8181; color: #e53e3e; padding: .35rem .7rem; font-size: .8rem; }
+    .btn-danger:hover { background: #fff5f5; }
+    .btn-sm { padding: .35rem .75rem; font-size: .8rem; }
+
+    /* ── Progress & status ──────────────────────────────────────────── */
+    #status-box {
+      display: none;
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-top: 1rem;
+      font-size: .92rem;
+    }
+    #status-box.info    { background: #ebf8ff; border: 1px solid #bee3f8; color: #2c5282; }
+    #status-box.success { background: #f0fff4; border: 1px solid #9ae6b4; color: #276749; }
+    #status-box.error   { background: #fff5f5; border: 1px solid #fed7d7; color: #9b2c2c; }
+
+    progress {
+      width: 100%; height: 8px; border-radius: 4px; margin-top: .6rem;
+      appearance: none; -webkit-appearance: none;
+    }
+    progress::-webkit-progress-bar   { background: #e2e8f0; border-radius: 4px; }
+    progress::-webkit-progress-value { background: #4299e1; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📚 Textbook MCP Server</h1>
+    <p>Upload and register a textbook so AI tutors can access it via MCP.</p>
+  </header>
+
+  <form id="upload-form" novalidate>
+
+    <!-- ── PDF file ───────────────────────────────────────────────── -->
+    <div class="card">
+      <h2>1 · Select PDF</h2>
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="pdf-file" accept=".pdf" required />
+        <div class="dz-icon">📄</div>
+        <div class="dz-label">Drag &amp; drop your PDF here, or <strong>click to browse</strong></div>
+        <div class="dz-filename" id="dz-filename"></div>
+      </div>
+    </div>
+
+    <!-- ── Textbook metadata ──────────────────────────────────────── -->
+    <div class="card">
+      <h2>2 · Textbook Information</h2>
+      <div class="form-row">
+        <div class="field">
+          <label for="tb-name">Title *</label>
+          <input type="text" id="tb-name" placeholder="e.g. Calculus: Early Transcendentals" required />
+        </div>
+        <div class="field">
+          <label for="tb-author">Author(s) *</label>
+          <input type="text" id="tb-author" placeholder="e.g. James Stewart" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="tb-description">Description</label>
+        <textarea id="tb-description" placeholder="Brief overview of the textbook content…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="tb-page-count">Textbook Page Count *</label>
+          <input type="number" id="tb-page-count" min="1" placeholder="e.g. 480" required />
+          <span class="hint">Number of numbered pages in the book (not PDF pages).</span>
+        </div>
+        <div class="field">
+          <label for="tb-pdf-start">PDF Start Page *</label>
+          <input type="number" id="tb-pdf-start" min="1" value="1" required />
+          <span class="hint">Which PDF page (1-indexed) corresponds to textbook page 1? Use this to skip cover/TOC pages.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Chapters ───────────────────────────────────────────────── -->
+    <div class="card">
+      <h2>3 · Chapters &amp; Subchapters</h2>
+      <p style="font-size:.875rem;color:#718096;margin-bottom:1rem;">
+        Add each chapter in order. Page numbers refer to <strong>textbook</strong> page numbers.
+      </p>
+      <div id="chapters-container"></div>
+      <button type="button" class="btn btn-outline" id="add-chapter-btn">＋ Add Chapter</button>
+    </div>
+
+    <!-- ── Submit ─────────────────────────────────────────────────── -->
+    <div class="card">
+      <button type="submit" class="btn btn-success" id="submit-btn">Upload Textbook</button>
+      <div id="status-box"></div>
+    </div>
+
+  </form>
+</div>
+
+<script>
+  // ── Drag-and-drop ──────────────────────────────────────────────────────────
+  const dropzone  = document.getElementById('dropzone');
+  const fileInput = document.getElementById('pdf-file');
+  const dzLabel   = document.getElementById('dz-filename');
+
+  fileInput.addEventListener('change', () => {
+    dzLabel.textContent = fileInput.files[0]?.name ?? '';
+  });
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) {
+      const dt = new DataTransfer();
+      dt.items.add(e.dataTransfer.files[0]);
+      fileInput.files = dt.files;
+      dzLabel.textContent = e.dataTransfer.files[0].name;
+    }
+  });
+
+  // ── Chapter / subchapter builder ───────────────────────────────────────────
+  let chapterCount = 0;
+
+  function addChapter() {
+    chapterCount++;
+    const chNum = chapterCount;
+    const div = document.createElement('div');
+    div.className = 'chapter-card';
+    div.dataset.chapterIndex = chNum;
+    div.innerHTML = `
+      <div class="chapter-header">
+        <h3>Chapter ${chNum}</h3>
+        <button type="button" class="btn btn-danger" onclick="removeChapter(this)">Remove</button>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Chapter Name *</label>
+          <input type="text" class="ch-name" placeholder="e.g. Limits and Derivatives" required />
+        </div>
+        <div class="field">
+          <label>Chapter Number *</label>
+          <input type="number" class="ch-num" min="1" value="${chNum}" required />
+        </div>
+      </div>
+      <div class="subchapter-list" data-subchapter-count="0"></div>
+      <button type="button" class="btn btn-sm btn-outline" style="margin-top:.5rem" onclick="addSubchapter(this)">
+        ＋ Add Subchapter
+      </button>`;
+    document.getElementById('chapters-container').appendChild(div);
+  }
+
+  function removeChapter(btn) {
+    btn.closest('.chapter-card').remove();
+  }
+
+  function addSubchapter(btn) {
+    const list = btn.previousElementSibling;
+    const count = parseInt(list.dataset.subchapterCount) + 1;
+    list.dataset.subchapterCount = count;
+
+    const item = document.createElement('div');
+    item.className = 'subchapter-item';
+    item.innerHTML = `
+      <div class="field">
+        <label>Subchapter Name *</label>
+        <input type="text" class="sub-name" placeholder="e.g. The Tangent Problem" required />
+      </div>
+      <div class="field">
+        <label>Sub # *</label>
+        <input type="number" class="sub-num" min="1" value="${count}" required />
+      </div>
+      <div class="field">
+        <label>Start Page *</label>
+        <input type="number" class="sub-start" min="1" placeholder="1" required />
+      </div>
+      <div class="field">
+        <label>End Page *</label>
+        <input type="number" class="sub-end" min="1" placeholder="20" required />
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <button type="button" class="btn btn-danger" onclick="this.closest('.subchapter-item').remove()">✕</button>
+      </div>`;
+    list.appendChild(item);
+  }
+
+  // Add a first chapter by default
+  addChapter();
+  document.getElementById('add-chapter-btn').addEventListener('click', addChapter);
+
+  // ── Collect form data ──────────────────────────────────────────────────────
+  function collectMetadata() {
+    const chapters = [];
+    document.querySelectorAll('.chapter-card').forEach(chCard => {
+      const subChapters = [];
+      chCard.querySelectorAll('.subchapter-item').forEach(subItem => {
+        subChapters.push({
+          name:             subItem.querySelector('.sub-name').value.trim(),
+          subchapterNumber: parseInt(subItem.querySelector('.sub-num').value),
+          pageStartNumber:  parseInt(subItem.querySelector('.sub-start').value),
+          pageEndNumber:    parseInt(subItem.querySelector('.sub-end').value),
+        });
+      });
+      chapters.push({
+        name:          chCard.querySelector('.ch-name').value.trim(),
+        chapterNumber: parseInt(chCard.querySelector('.ch-num').value),
+        subChapters,
+      });
+    });
+
+    return {
+      name:        document.getElementById('tb-name').value.trim(),
+      author:      document.getElementById('tb-author').value.trim(),
+      description: document.getElementById('tb-description').value.trim() || null,
+      pageCount:   parseInt(document.getElementById('tb-page-count').value),
+      pdfStartPage:parseInt(document.getElementById('tb-pdf-start').value),
+      chapters,
+    };
+  }
+
+  // ── Status helper ──────────────────────────────────────────────────────────
+  function showStatus(type, html, showProgress = false) {
+    const box = document.getElementById('status-box');
+    box.className = type;
+    box.style.display = 'block';
+    box.innerHTML = html + (showProgress ? '<progress></progress>' : '');
+  }
+
+  // ── Form submission ────────────────────────────────────────────────────────
+  document.getElementById('upload-form').addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const file = fileInput.files[0];
+    if (!file) { showStatus('error', '❌ Please select a PDF file.'); return; }
+
+    const meta = collectMetadata();
+
+    // Basic validation
+    if (!meta.name)   { showStatus('error', '❌ Textbook title is required.'); return; }
+    if (!meta.author) { showStatus('error', '❌ Author is required.'); return; }
+    if (!meta.pageCount || meta.pageCount < 1) { showStatus('error', '❌ Page count must be ≥ 1.'); return; }
+    if (!meta.pdfStartPage || meta.pdfStartPage < 1) { showStatus('error', '❌ PDF start page must be ≥ 1.'); return; }
+    if (meta.chapters.length === 0) { showStatus('error', '❌ Add at least one chapter.'); return; }
+    for (const ch of meta.chapters) {
+      if (!ch.name) { showStatus('error', `❌ Chapter ${ch.chapterNumber} is missing a name.`); return; }
+      for (const sub of ch.subChapters) {
+        if (!sub.name) { showStatus('error', `❌ A subchapter in chapter ${ch.chapterNumber} is missing a name.`); return; }
+        if (sub.pageEndNumber < sub.pageStartNumber) {
+          showStatus('error', `❌ "${sub.name}": end page must be ≥ start page.`); return;
+        }
+      }
+    }
+
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.disabled = true;
+    showStatus('info', '⏳ Uploading and processing PDF — this may take a moment for large books…', true);
+
+    try {
+      const formData = new FormData();
+      formData.append('pdf_file', file);
+      formData.append('metadata', JSON.stringify(meta));
+
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const json = await res.json();
+
+      if (res.ok && json.success) {
+        showStatus(
+          'success',
+          `✅ <strong>${meta.name}</strong> uploaded successfully!<br>` +
+          `Textbook ID: <strong>${json.textbook_id}</strong> · ` +
+          `${json.pages_processed} pages processed.`
+        );
+        // Reset form
+        document.getElementById('upload-form').reset();
+        document.getElementById('chapters-container').innerHTML = '';
+        chapterCount = 0;
+        dzLabel.textContent = '';
+        addChapter();
+      } else {
+        showStatus('error', `❌ Upload failed: ${json.detail ?? json.message ?? 'Unknown error.'}`);
+      }
+    } catch (err) {
+      showStatus('error', `❌ Network error: ${err.message}`);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
